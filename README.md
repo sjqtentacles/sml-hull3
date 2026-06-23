@@ -1,0 +1,89 @@
+# sml-hull3
+
+[![CI](https://github.com/sjqtentacles/sml-hull3/actions/workflows/ci.yml/badge.svg)](https://github.com/sjqtentacles/sml-hull3/actions/workflows/ci.yml)
+
+3D convex hull computation for Standard ML. Produces a triangulated hull mesh
+from an arbitrary set of 3D vertices.
+
+## Algorithm
+
+Uses **brute-force plane enumeration** with fan triangulation:
+
+1. For every triple of vertices (i, j, k), compute the face normal and check
+   whether all remaining vertices lie on one side of the plane (within ε).
+2. Hull planes are deduplicated by normal direction.
+3. Each hull face's coplanar vertices are sorted by angle around the face
+   centre and fan-triangulated.
+
+Time complexity: O(n³) vertex triples × O(n) halfspace checks = O(n⁴).
+Suitable for meshes with up to ~50 vertices; use an incremental or
+divide-and-conquer algorithm for larger inputs.
+
+## API sketch
+
+```sml
+(* 3D convex hull of a built-in cube mesh *)
+val m : Mesh.mesh = Mesh.cube ()
+val tris : Hull3.tri list = Hull3.convexHull m
+val () = assert (List.length tris = 12)    (* 6 quads × 2 triangles each *)
+
+(* Each tri is a triple of vertex indices into m.verts *)
+val (i, j, k) = List.hd tris
+```
+
+## Types
+
+```sml
+type tri = int * int * int   (* indices into Mesh.mesh.verts *)
+```
+
+## Known limitations
+
+- **O(n⁴) complexity**: only practical for small meshes (< ~50 vertices).
+  For larger point clouds, use a divide-and-conquer or Quickhull algorithm.
+- **Brute-force deduplication**: coplanar faces are merged by matching normals
+  within a tolerance (ε = 1e-6); very thin near-degenerate faces may be missed
+  or double-counted.
+- **Triangulation only**: output is always a triangle list; quads and n-gon
+  faces are fan-triangulated around the face centroid.
+- Requires input vertices to not all be coplanar; a degenerate (flat) point
+  set produces an empty triangle list.
+
+## Installing with smlpkg
+
+```sh
+smlpkg add github.com/sjqtentacles/sml-hull3
+smlpkg sync
+```
+
+Reference from your `.mlb`:
+
+```
+lib/github.com/sjqtentacles/sml-hull3/hull3.mlb
+```
+
+## Building and testing
+
+```sh
+make test        # MLton
+make test-poly   # Poly/ML
+make all-tests   # both
+make clean
+```
+
+## Project layout
+
+```
+sml.pkg
+Makefile
+lib/github.com/sjqtentacles/sml-hull3/
+  hull3.sig     HULL3 signature
+  hull3.sml     brute-force O(n^4) convex hull + fan triangulation
+  hull3.mlb
+test/
+  test.sml      cube (12 tri) and pyramid (6 tri) geometry tests
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
