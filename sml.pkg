@@ -1,4 +1,5 @@
 package github.com/sjqtentacles/sml-hull3
 
 require {
+  github.com/sjqtentacles/sml-mesh
 }
