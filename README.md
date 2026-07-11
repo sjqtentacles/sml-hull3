@@ -37,6 +37,29 @@ val (i, j, k) = List.hd tris
 type tri = int * int * int   (* indices into Mesh.mesh.verts *)
 ```
 
+## Example
+
+`make example` builds and runs [`examples/demo.sml`](examples/demo.sml), which
+computes the Euler characteristic and a face normal of a unit cube, subdivides
+it once, and triangulates its convex hull (output is byte-identical under
+MLton and Poly/ML):
+
+```
+Unit cube mesh:
+  euler characteristic = 2
+  face count = 6
+  normal of first face = (0.0000, 0.0000, ~1.0000)
+
+One level of subdivision:
+  euler characteristic = 2
+  face count = 24
+
+Convex hull of the cube:
+  triangle count = 12
+  first triangle = (7, 4, 5)
+  all indices in range [0,8): true
+```
+
 ## Known limitations
 
 - **O(n⁴) complexity**: only practical for small meshes (< ~50 vertices).
