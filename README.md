@@ -10,10 +10,16 @@ from an arbitrary set of 3D vertices.
 Uses **brute-force plane enumeration** with fan triangulation:
 
 1. For every triple of vertices (i, j, k), compute the face normal and check
-   whether all remaining vertices lie on one side of the plane (within ε).
-2. Hull planes are deduplicated by normal direction.
+   whether all remaining vertices lie on one side of the plane (within a
+   tolerance).
+2. Triples that lie on a hull plane already found are skipped.
 3. Each hull face's coplanar vertices are sorted by angle around the face
-   centre and fan-triangulated.
+   centre, reduced to the corners of the face (points inside it or along an
+   edge are dropped), and fan-triangulated.
+
+Tolerances scale with the model: points within 1e-7 of the bounding-box
+diagonal from a plane count as on it. Of coincident vertices only the lowest
+index is used.
 
 Time complexity: O(n³) vertex triples × O(n) halfspace checks = O(n⁴).
 Suitable for meshes with up to ~50 vertices; use an incremental or
@@ -64,11 +70,11 @@ Convex hull of the cube:
 
 - **O(n⁴) complexity**: only practical for small meshes (< ~50 vertices).
   For larger point clouds, use a divide-and-conquer or Quickhull algorithm.
-- **Brute-force deduplication**: coplanar faces are merged by matching normals
-  within a tolerance (ε = 1e-6); very thin near-degenerate faces may be missed
-  or double-counted.
+- **Fixed relative tolerance**: features smaller than about 1e-7 of the
+  bounding-box diagonal are flattened, and vertices that miss their common
+  plane by about that much may be triangulated inconsistently.
 - **Triangulation only**: output is always a triangle list; quads and n-gon
-  faces are fan-triangulated around the face centroid.
+  faces are fan-triangulated from one of their corners.
 - Requires input vertices to not all be coplanar; a degenerate (flat) point
   set produces an empty triangle list.
 
@@ -104,7 +110,7 @@ lib/github.com/sjqtentacles/sml-hull3/
   hull3.sml     brute-force O(n^4) convex hull + fan triangulation
   hull3.mlb
 test/
-  test.sml      cube (12 tri) and pyramid (6 tri) geometry tests
+  test.sml      cube, pyramid, coplanar, duplicate, thin and flat input tests
 ```
 
 ## License
