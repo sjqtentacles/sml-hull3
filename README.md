@@ -21,6 +21,12 @@ Tolerances scale with the model: points within 1e-7 of the bounding-box
 diagonal from a plane count as on it. Of coincident vertices only the lowest
 index is used.
 
+The result is checked against the exact hull of the same vertices (integer
+arithmetic, no tolerance). If points close to the tolerance leave a gap, an
+overlap or a missing corner, the exact hull is returned instead, so the result
+is always a closed surface. It may then have extra, very thin or nearly
+coplanar triangles.
+
 Time complexity: O(n³) vertex triples × O(n) halfspace checks = O(n⁴).
 Suitable for meshes with up to ~50 vertices; use an incremental or
 divide-and-conquer algorithm for larger inputs.
@@ -71,8 +77,8 @@ Convex hull of the cube:
 - **O(n⁴) complexity**: only practical for small meshes (< ~50 vertices).
   For larger point clouds, use a divide-and-conquer or Quickhull algorithm.
 - **Fixed relative tolerance**: features smaller than about 1e-7 of the
-  bounding-box diagonal are flattened, and vertices that miss their common
-  plane by about that much may be triangulated inconsistently.
+  bounding-box diagonal are normally flattened, and vertices that miss their
+  common plane by about that much may or may not get triangles of their own.
 - **Triangulation only**: output is always a triangle list; quads and n-gon
   faces are fan-triangulated from one of their corners.
 - Requires input vertices to not all be coplanar; a degenerate (flat) point

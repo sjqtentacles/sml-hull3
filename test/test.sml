@@ -34,9 +34,9 @@ fun run () = let
   val pyramidTris = H.convexHull pyramidMesh
   val () = checkInt "6 triangles from pyramid" (6, List.length pyramidTris)
 
-  (* A correct hull of a box is 12 triangles that use each edge once in each
-     direction and whose area and volume (from vertex 0) are the box's own. *)
-  fun checkHull name (verts : Mesh.vertex list) (count, area, volume) =
+  (* A correct hull uses each edge once in each direction, and its area and
+     volume (from vertex 0) are the solid's own.  Returns the triangles. *)
+  fun checkSurface name (verts : Mesh.vertex list) (tol, area, volume) =
     let
       val m : Mesh.mesh = { verts = Array.fromList verts, faces = [] }
       val ts = H.convexHull m
@@ -54,14 +54,19 @@ fun run () = let
       val edges =
         List.concat (List.map (fn (a,b,c) => [(a,b), (b,c), (c,a)]) ts)
       fun once e = List.length (List.filter (fn e' => e' = e) edges) = 1
-      fun near (x, y) = Real.abs (x - y) <= 1E~6 * y
+      fun near (x, y) = Real.abs (x - y) <= tol * y
     in
-      checkInt (name ^ ": triangles") (count, List.length ts);
       check (name ^ ": closed surface")
         (List.all (fn (a, b) => once (a, b) andalso once (b, a)) edges);
       check (name ^ ": area") (near (total triArea, area));
-      check (name ^ ": outward volume") (near (total triVol, volume))
+      check (name ^ ": outward volume") (near (total triVol, volume));
+      ts
     end
+
+  (* A box has 12 triangles. *)
+  fun checkHull name verts (count, area, volume) =
+    checkInt (name ^ ": triangles")
+      (count, List.length (checkSurface name verts (1E~6, area, volume)))
 
   fun vec (x, y, z) : Mesh.vertex = { x = x, y = y, z = z }
   fun box (a, b, c) =
@@ -85,6 +90,19 @@ fun run () = let
   val () = checkHull "subdivided cube" subdivided (12, 24.0, 8.0)
   val () = checkHull "rotated subdivided cube" (List.map turn subdivided)
              (12, 24.0, 8.0)
+
+  (* Vertices moved by up to [2 * d] in each direction, which is about the
+     plane tolerance (1e-7 of the diagonal, 3.5E~7 here). *)
+  val () = section "points almost on a face"
+  fun nudge d (i, {x, y, z} : Mesh.vertex) =
+    let fun off k = d * real ((i * k + i * i) mod 5 - 2)
+    in vec (x + off 3, y + off 7, z + off 11) end
+  fun nudged d vs = ListPair.map (nudge d) (List.tabulate (List.length vs, fn i => i), vs)
+  val () =
+    List.app (fn k =>
+      ignore (checkSurface ("nudged by " ^ Int.toString k ^ "e-7")
+                (nudged (real k * 1E~7) subdivided) (1E~5, 24.0, 8.0)))
+      [1, 2, 3, 4, 5, 8, 20]
 
   val () = section "scale"
   val () = checkHull "tiny cube" (box (0.0004, 0.0004, 0.0004))
@@ -119,4 +137,9 @@ fun run () = let
              (List.tabulate (5, fn i => vec (real i * 0.1, real i * 0.3, real i * 0.7)))
   val () = checkFlat "one point" [vec (1.0, 2.0, 3.0)]
   val () = checkFlat "no points" []
+  val nan = 0.0 / 0.0
+  val () = check "a coordinate that is not a number does not raise"
+             ((ignore (H.convexHull { verts = Array.fromList
+                         (cube @ [vec (nan, 0.0, 0.0)]), faces = [] }); true)
+              handle _ => false)
 in Harness.run () end end
