@@ -11,7 +11,8 @@ struct
           { x = 1.0, y = 1.0, z = ~1.0 }, { x = ~1.0, y = 1.0, z = ~1.0 },
           { x = ~1.0, y = ~1.0, z = 1.0 }, { x = 1.0, y = ~1.0, z = 1.0 },
           { x = 1.0, y = 1.0, z = 1.0 }, { x = ~1.0, y = 1.0, z = 1.0 } ]
-      val faceList = [ [0,1,2,3], [4,5,6,7], [0,1,5,4], [2,3,7,6], [1,2,6,5], [0,3,7,4] ]
+      (* every face is wound counter-clockwise seen from outside *)
+      val faceList = [ [3,2,1,0], [4,5,6,7], [0,1,5,4], [2,3,7,6], [1,2,6,5], [4,7,3,0] ]
     in { verts = vs, faces = faceList } end
 
   fun countEdges faceList =
@@ -44,27 +45,42 @@ struct
         val s = Array.foldl (fn ({x,y,z}, (ax,ay,az)) => (ax+x, ay+y, az+z)) (0.0,0.0,0.0) verts
     in case s of (sx,sy,sz) => (sx/real n, sy/real n, sz/real n) end
 
-  (* Real face normal: the unit cross product of two edges of the (assumed
-     planar, CCW-or-CW) face, oriented to point away from the mesh centroid
-     so it is the outward normal of a closed convex mesh. *)
+  (* avoid returning a negative zero *)
+  fun posZero c = if Real.== (c, 0.0) then 0.0 else c
+
+  (* Real face normal: Newell's method over all vertices of the (assumed
+     planar, CCW-or-CW) face, taken relative to the first vertex, so collinear
+     leading vertices do not matter; oriented to point away from the mesh
+     centroid so it is the outward normal of a closed convex mesh. The zero
+     vector means the face has no area beyond rounding error. *)
   fun faceNormal (m : mesh) (face : face) : vertex =
     let
       val verts = #verts m
       fun pt i = Array.sub (verts, i)
-      val (i0, i1, i2) =
-        case face of a :: b :: c :: _ => (a, b, c)
+      val (i0, others) =
+        case face of a :: (rest as _ :: _ :: _) => (a, rest)
                    | _ => raise Fail "faceNormal: face needs >= 3 vertices"
       val p0 = pt i0
-      val raw = cross (vsub (pt i1) p0) (vsub (pt i2) p0)
+      val rel = List.map (fn i => vsub (pt i) p0) others
+      fun add ((ax,ay,az), (bx,by,bz)) = (ax+bx, ay+by, az+bz)
+      fun sumCross (p :: (rest as q :: _), acc) = sumCross (rest, add (acc, cross p q))
+        | sumCross (_, acc) = acc
+      val raw = sumCross (rel, (0.0, 0.0, 0.0))
       val l = len3 raw
-      val (nx, ny, nz) = if l < 1.0E~12 then (0.0, 0.0, 0.0)
+      (* The degeneracy cutoff follows the rounding error of `raw`: the size of
+         the face times the size of its coordinates. A fixed cutoff would lose
+         small faces, one from the face's size alone long thin ones. *)
+      fun longest ps = List.foldl (fn (p, m) => Real.max (len3 p, m)) 0.0 ps
+      val size = longest rel
+      val reach = longest (List.map (fn i => let val {x,y,z} = pt i in (x,y,z) end) face)
+      val (nx, ny, nz) = if l <= 1.0E~14 * size * reach then (0.0, 0.0, 0.0)
                          else case raw of (a,b,c) => (a/l, b/l, c/l)
       val cen = centroidOf verts
       val fromCen = vsub p0 { x = #1 cen, y = #2 cen, z = #3 cen }
       (* flip to point outward (same side as p0 relative to the centroid) *)
       val (nx, ny, nz) =
         if dot (nx,ny,nz) fromCen < 0.0 then (~nx, ~ny, ~nz) else (nx, ny, nz)
-    in { x = nx, y = ny, z = nz } end
+    in { x = posZero nx, y = posZero ny, z = posZero nz } end
 
   (* One level of (linear) Catmull-Clark subdivision: every n-gon face is split
      into n quads using the face centroid and edge midpoints.  Shared edge
