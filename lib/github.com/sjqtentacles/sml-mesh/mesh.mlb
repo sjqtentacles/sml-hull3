@@ -1,3 +1,5 @@
 $(SML_LIB)/basis/basis.mlb
 mesh.sig
 mesh.sml
+halfedge.sig
+halfedge.sml
